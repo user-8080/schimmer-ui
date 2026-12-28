@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZO/K4XR5K/d3dkdmMutsx3Q0S+I2Bs5FWhgPOph4doE='; style-src 'sha256-AQbyc3UAzybourY7MLnw2qwR+oqiKEw0b2vIDCaXAqE='; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HB9/AjcLCVKzzmdtZ8TDI34dB7hRjs3fsdQDsIs/6sY='; style-src 'sha256-AQbyc3UAzybourY7MLnw2qwR+oqiKEw0b2vIDCaXAqE='; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>schimmer-ui capability probe: csp-nowasm</title><style>body{font:14px sans-serif;margin:16px;max-width:980px}table{border-collapse:collapse;width:100%}td{border:1px solid #ccc;padding:3px 6px;vertical-align:top;word-break:break-all}.s-ok,.s-allowed,.s-yes,.s-present,.s-toplevel{color:#166534}.s-blocked,.s-missing,.s-fail,.s-blockedbycsp{color:#991b1b}textarea{width:100%;height:120px}nav a{margin-right:12px}</style></head>
 <body><h2>schimmer-ui capability probe: csp-nowasm</h2><p>Fallback policy: same without wasm-unsafe-eval. WebAssembly is expected to be blocked here.</p>
 <nav><a href="./">index (no CSP)</a><a href="csp-strict.html">csp-strict</a><a href="csp-nowasm.html">csp-nowasm</a></nav>
@@ -10,6 +10,7 @@
 <script>
 (function(){
 var out=[],viol=[];
+if(window.top!==window.self){document.body.textContent="Framed: refusing to run.";return;}
 document.addEventListener("securitypolicyviolation",function(e){viol.push(e.violatedDirective+" blocked "+(e.blockedURI||"inline"));});
 function add(n,s,d){out.push({check:n,status:s,detail:d===undefined?"":String(d)});}
 function sync(n,f){try{var r=f();add(n,r&&r.s?r.s:"ok",r&&r.d!==undefined?r.d:"");}catch(e){add(n,"blocked",e&&e.message||e);}}
@@ -33,13 +34,14 @@ async function run(){
  sync("shared-array-buffer",function(){return{s:typeof SharedArrayBuffer!=="undefined"?"ok":"missing"};});
  sync("localStorage",function(){localStorage.setItem("__t","1");localStorage.removeItem("__t");return{s:"ok"};});
  sync("indexedDB",function(){return{s:window.indexedDB?"ok":"missing"};});
- sync("blob-worker",function(){var u=URL.createObjectURL(new Blob(["1"]));var w=new Worker(u);w.terminate();URL.revokeObjectURL(u);return{s:"allowed"};});
+ await new Promise(function(res){var v0=viol.length;try{var u=URL.createObjectURL(new Blob(["postMessage(1)"]));var w=new Worker(u);var done=false;var fin=function(st,d){if(done)return;done=true;try{w.terminate();}catch(e){}URL.revokeObjectURL(u);add("blob-worker",st,d);res();};w.onmessage=function(){fin("allowed","");};w.onerror=function(){fin("blocked","worker error");};setTimeout(function(){var bl=viol.slice(v0).some(function(x){return x.indexOf("worker-src")===0;});fin(bl?"blocked":"unknown",bl?"worker-src violation":"no message in 1s");},1000);}catch(e){add("blob-worker","blocked",e.message);res();}});
  sync("serviceWorker-api",function(){return{s:"serviceWorker" in navigator?"ok":"missing"};});
  sync("trustedTypes-api",function(){return{s:window.trustedTypes?"ok":"missing"};});
  sync("clipboard-api",function(){return{s:navigator.clipboard&&navigator.clipboard.writeText?"ok":"missing"};});
  sync("visibilitychange",function(){return{s:"onvisibilitychange" in document?"ok":"missing"};});
  sync("BigInt",function(){return{s:typeof BigInt==="function"?"ok":"missing"};});
  sync("structuredClone",function(){return{s:typeof structuredClone==="function"?"ok":"missing"};});
+ if("csp-nowasm"==="index"){await new Promise(function(res){var f=document.createElement("iframe");f.src="csp-strict.html";f.style.cssText="width:1px;height:1px;border:0";f.onload=function(){setTimeout(function(){var t="";try{t=f.contentDocument.body.textContent;}catch(e){}add("frame-busting",t.indexOf("Framed: refusing")===0?"works":"fail",t.slice(0,60));f.remove();res();},300);};f.onerror=function(){add("frame-busting","unknown","iframe error");res();};document.body.appendChild(f);});}
  add("user-agent","info",navigator.userAgent);
  setTimeout(function(){add("csp-violations",viol.length?"seen":"none",viol.join(" | "));show();},300);
 }
